@@ -66,7 +66,7 @@ const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
 /** JSON of `doc` padded with trailing spaces to exactly `n` bytes. */
 function padded(doc: unknown, n: number): Uint8Array {
   const base = JSON.stringify(doc);
-  return new TextEncoder().encode(base + ' '.repeat(n - base.length));
+  return new TextEncoder().encode(base + ' '.repeat(n - new TextEncoder().encode(base).byteLength));
 }
 
 describe('validateManifest', () => {
@@ -229,6 +229,103 @@ describe('validateManifest', () => {
 });
 
 describe('parseManifestBytes', () => {
+  const parse = (json: string) => parseManifestBytes(new TextEncoder().encode(json));
+
+  it.each([
+    ['top level', '"name":"demo-model"', '"name":"wrong","name":"demo-model"'],
+    ['hardware', '"minRamGb":16', '"minRamGb":1,"minRamGb":16'],
+    ['link', '"rel":"homepage"', '"rel":"other","rel":"homepage"'],
+    ['readme', '"uri":"README.md"', '"uri":"OTHER.md","uri":"README.md"'],
+    ['build', '"format":"gguf"', '"format":"safetensors","format":"gguf"'],
+    ['bittorrent', '"infoHash":"' + 'c'.repeat(40) + '"', '"infoHash":"' + 'b'.repeat(40) + '","infoHash":"' + 'c'.repeat(40) + '"'],
+    ['shard', '"path":"m.gguf"', '"path":"n.gguf","path":"m.gguf"'],
+    ['source', '"type":"https"', '"type":"sia","type":"https"'],
+  ])('rejects duplicate keys in %s before returning a manifest', (_level, original, duplicate) => {
+    const d = full();
+    d.builds[0].shards[0].sources = [{ type: 'https', ref: 'https://example.invalid/test-only' }];
+    const json = JSON.stringify(d);
+    expect(json).toContain(original);
+    expect(() => parse(json.replace(original, duplicate))).toThrow(/duplicate object key/);
+  });
+
+  it.each([
+    ['"name":"demo-model"', '"name":"other","na\\u006de":"demo-model"'],
+    ['"minRamGb":16', '"minRamGb":1,"\\u006dinRamGb":16'],
+    ['"path":"m.gguf"', '"path":"other","pa\\u0074h":"m.gguf"'],
+  ])('compares decoded keys (%s)', (original, duplicate) => {
+    expect(() => parse(JSON.stringify(full()).replace(original, duplicate))).toThrow(/duplicate object key/);
+  });
+
+  it.each([
+    String.raw`{"a/b":1,"a\/b":2}`,
+    String.raw`{"a\"b":1,"a\u0022b":2}`,
+    String.raw`{"a\\b":1,"a\u005cb":2}`,
+    String.raw`{"😀":1,"\ud83d\ude00":2}`,
+    String.raw`{"__proto__":{},"__proto__":{}}`,
+    String.raw`{"unknown":[{"nested":1,"nested":2}]}`,
+  ])('rejects duplicates even in unknown objects: %s', (json) => {
+    expect(() => parse(json)).toThrow(/duplicate object key/);
+  });
+
+  it('allows repeated names in separate objects and quoted key-like text in values', () => {
+    const d = full();
+    d.links.push({ rel: 'homepage', href: 'https://example.invalid/second' });
+    d.builds[0].shards[0].sources = [
+      { type: 'https', ref: 'https://example.invalid/one' },
+      { type: 'https', ref: 'https://example.invalid/two' },
+    ];
+    d.hardware.notes = String.raw`quoted "name": "x", "name": "y"; slash \\; braces } ] {`;
+    d.readme.content = 'README with "quotes", \\backslashes,\nUnicode héllo 😀\tand control \u0000';
+    d.readme.sha256 = H(d.readme.content);
+    const m = parse(JSON.stringify(d));
+    expect(m).toEqual(d);
+    expect(readmeText(m)).toBe(d.readme.content);
+  });
+
+  it.each([
+    '', ' ', '{', '[', '{"a"}', '{"a":}', '{"a":1,}', '[1,]', '[,1]',
+    '{"a":1 "b":2}', '[1 2]', '{a:1}', "{'a':1}",
+    '{"a":undefined}', '{"a":NaN}', '{"a":Infinity}',
+    '{"a":01}', '{"a":+1}', '{"a":.1}', '{"a":1.}', '{"a":1e}', '{"a":1e+}', '{"a":-}',
+    '{"a":truefalse}', '{}{}', '{} trailing', '{} /* comment */', '\uFEFF{}', '\u00a0{}',
+    String.raw`{"a":"\x41"}`, String.raw`{"a":"\u123x"}`, String.raw`{"a":"\u123"}`,
+    String.raw`{"a":"unterminated}`, '{"a":"trailing\\', '{"a":"raw\nnewline"}',
+  ])('rejects malformed JSON with a ManifestError: %j', (json) => {
+    expect(errPath(() => parse(json))).toBe('manifest');
+    expect(() => parse(json)).toThrow(/not valid JSON/);
+  });
+
+  it('bounds hostile nesting before the JavaScript stack can overflow', () => {
+    expect(() => parse('['.repeat(65) + '0' + ']'.repeat(65))).toThrow(/nesting exceeds 64/);
+    expect(() => parse('{"unknown":'.repeat(65) + '0' + '}'.repeat(65))).toThrow(/nesting exceeds 64/);
+  });
+
+  it('accepts JSON numeric notation without coercing strings or booleans', () => {
+    const json = JSON.stringify(minimal()).replaceAll('"sizeBytes":3', '"sizeBytes":3.0e+0');
+    expect(parse(json).builds[0]!.sizeBytes).toBe(3);
+    for (const value of ['"3"', 'true', 'null', '1e400', '9007199254740992']) {
+      expect(errPath(() => parse(json.replaceAll('3.0e+0', value)))).toBe('builds[0].sizeBytes');
+    }
+  });
+
+  it('accepts the largest safe integer size and rejects larger sizes', () => {
+    const d = minimal();
+    d.builds[0].sizeBytes = Number.MAX_SAFE_INTEGER;
+    d.builds[0].shards[0].sizeBytes = Number.MAX_SAFE_INTEGER;
+    expect(parseManifestBytes(bytes(d)).builds[0]!.sizeBytes).toBe(Number.MAX_SAFE_INTEGER);
+    d.builds[0].sizeBytes++;
+    expect(() => parseManifestBytes(bytes(d))).toThrow(/too large to represent exactly/);
+  });
+
+  it('counts UTF-8 bytes rather than characters at both size boundaries', () => {
+    const d = minimal();
+    d.hardware.notes = 'é😀';
+    const exact = padded(d, MAX_MANIFEST_BYTES);
+    expect(exact.byteLength).toBe(MAX_MANIFEST_BYTES);
+    expect(parseManifestBytes(exact).hardware.notes).toBe('é😀');
+    expect(() => parseManifestBytes(padded(d, MAX_MANIFEST_BYTES + 1))).toThrow(/limit is 1048576/);
+  });
+
   it('parses the minimal fixture', () => {
     expect(parseManifestBytes(bytes(minimal())).name).toBe('demo-model');
   });

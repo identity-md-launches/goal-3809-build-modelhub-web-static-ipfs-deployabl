@@ -1,5 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { parseImmutableId } from './cid';
+import { parseUniqueJson } from './json';
 import { KNOWN_SOURCE_TYPES, MANIFEST_SCHEMA, type Manifest } from './types';
 
 /** Largest accepted manifest document in bytes (1 MiB, inclusive). */
@@ -256,7 +257,10 @@ export function validateManifest(value: unknown): Manifest {
 /**
  * Parse and validate manifest bytes. Refuses more than {@link MAX_MANIFEST_BYTES} before decoding
  * (exactly that many pass), decodes UTF-8 fatally (a leading BOM is refused, as JSON.parse would),
- * parses JSON and runs {@link validateManifest}. Throws {@link ManifestError}.
+ * rejects duplicate decoded object keys at every level, parses JSON with a 64-container
+ * nesting bound, and runs {@link validateManifest}. Throws {@link ManifestError}.
+ * Sizes above 2^53-1 are rejected: unlike Python integers, JS numbers cannot represent
+ * all such sizes exactly. Existing exports and CLI optional readme.content are preserved.
  */
 export function parseManifestBytes(bytes: Uint8Array): Manifest {
   if (bytes.byteLength > MAX_MANIFEST_BYTES) fail('manifest', `is ${bytes.byteLength} bytes; the limit is ${MAX_MANIFEST_BYTES}`);
@@ -268,7 +272,7 @@ export function parseManifestBytes(bytes: Uint8Array): Manifest {
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = parseUniqueJson(text);
   } catch (e) {
     fail('manifest', `is not valid JSON: ${(e as Error).message}`);
   }
