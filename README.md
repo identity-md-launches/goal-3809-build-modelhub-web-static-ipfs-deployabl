@@ -1,6 +1,6 @@
 # ModelHub Web
 
-A static, read-only React application foundation for the ModelHub registry on Ethereum Sepolia. Vite emits relative asset URLs so `dist/` can be served from an IPFS gateway or a subpath. The initial shell has hash routes `#/` (Explore) and `#/staking` and does not make network requests.
+A static, read-only React application for the ModelHub registry on Ethereum Sepolia. Vite emits relative asset URLs and every route is a hash route, so `dist/` can be served from an IPFS gateway or a subpath. The app makes view calls (`eth_call`) and gateway retrievals only: no logs, wallet, write or backend requests.
 
 ## Requirements and commands
 
@@ -33,3 +33,43 @@ URLs must be absolute HTTPS URLs without embedded credentials, and contract valu
 ## Entry points and dependencies
 
 `src/main.tsx` mounts `src/App.tsx`; global responsive styles live in `src/base.css`. `vite.config.ts` sets `base: './'` and configures React and Vitest. Runtime packages are pinned by `package-lock.json`, including React, viem, IDB, Zod, IPLD/IPFS, Arweave, Noble hashes, and Markdown rendering support.
+
+## Routes
+
+Every link is a relative hash link (`#/...`), so the app works beneath an IPFS subpath. Unknown paths and malformed ids render the not-found page.
+
+| Hash | View |
+| --- | --- |
+| `#/` (or empty) | Explorer. Query keys: `q` (exact slug), `relation` (`BASE`, `FINETUNE`, `QUANTIZED`, `ADAPTER`, `MERGE`), `format`, `quant`, `vram` (decimal minVramGb). |
+| `#/model/<repoId>` | Model card: README, owner and roles, commit history, lineage. |
+| `#/model/<repoId>/files` | Per-build files, sizes, sha256, magnet links, sources, CLI verify command. |
+| `#/model/<repoId>/reputation` | Attestations and benchmarks grouped by identity registry. |
+| `#/model/<repoId>?commit=<hash>` | Any model tab with a selected commit (`/files` and `/reputation` accept it too). |
+| `#/commit/<commitHash>` | Resolves the commit to its repository and shows its card. |
+| `#/staking` | Read-only security staking snapshot with the frozen-features banner. |
+
+`src/App.tsx` exports `App(options?)`, where `AppOptions` is `{ transport?, fetch?, cache?, settings? }`. The first three are test seams; production renders `<App />`.
+
+## Modules
+
+- `src/App.tsx`: opens the IndexedDB cache, builds the hub with `createHub`, wraps the routes in `HubProvider`, and routes with `useRoute`.
+- `src/settings.ts`: `resolveSettings`, `settings`. `src/storage` and `src/cache.ts`: `openCache` and the IndexedDB cache.
+- `src/data`: the hub (`createHub`, `Hub`, `HubResult`), `HubProvider`, `useHub`, `useLoad`.
+- `src/chain/registry`, `src/chain/reputation`, `src/chain/staking`: view-only contract readers and their ABIs.
+- `src/content`, `src/ipfs`, `src/arweave`: verified manifest retrieval. Each checks the CID or data root before any bytes are used.
+- `src/manifest`: `modelhub.manifest/1` types, validator (1 MiB limit) and immutable-ID parsing.
+- `src/files`: builds, magnet links, source descriptions, browser hashing under 2 GB, CLI command text.
+- `src/ui`: presentation kit (`Identity`, `Feedback`, `Tabs`, `Markdown`, `CopyButton`) and the hash router (`parseHash`, `formatRoute`, `navigate`, `useRoute`).
+- `src/views/explorer`, `src/views/card`, `src/views/files`, `src/views/reputation`, `src/views/staking`: the five views.
+- `docs/IPFS_DEPLOY.md`: how to pin `dist/` and set the ENS contenthash.
+
+## Tests
+
+- `npm test` runs every `*.test.ts(x)` under `src/` and `test/`.
+- `test/e2e/app.e2e.test.tsx` renders `App` over a mocked RPC transport (calldata decoded from the real ABIs, results ABI-encoded) and a mocked gateway that serves real CAR files. It walks the five views, deep links, and the RPC and gateway failure states. Fixtures are in `test/e2e/fixtures.ts`.
+- `test/bootstrap.test.tsx` covers settings and hash navigation through the app shell.
+- No test contacts the network.
+
+## Release
+
+`npm run build` writes `dist/`, which is shipped by the release step and never committed.

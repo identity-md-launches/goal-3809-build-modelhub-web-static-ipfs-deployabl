@@ -1,7 +1,14 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import App from '../src/App';
 import { resolveSettings, settings } from '../src/settings';
+import { buildFixtures, testSettings, type Fixtures } from './e2e/fixtures';
+
+let fx: Fixtures;
+
+beforeAll(async () => {
+  fx = await buildFixtures();
+});
 
 afterEach(() => {
   cleanup();
@@ -33,14 +40,15 @@ describe('settings', () => {
 describe('hash navigation', () => {
   it('navigates between explorer and staking beneath a deployment subpath', async () => {
     window.history.replaceState(null, '', '/preview/modelhub/index.html#/');
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'Models, without the gatekeepers.' })).toBeTruthy();
-    expect(screen.getByText('registry: ownerless')).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Staking' }));
+    render(<App transport={fx.rpc()} fetch={fx.gateway()} settings={testSettings} />);
+    expect(await screen.findByRole('heading', { name: 'Models, without the gatekeepers.' })).toBeTruthy();
+    expect(screen.getAllByText('registry: ownerless').length).toBeGreaterThan(0);
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    fireEvent.click(within(nav).getByRole('link', { name: 'Staking' }));
     await waitFor(() => expect(window.location.hash).toBe('#/staking'));
     expect(await screen.findByRole('heading', { name: 'Security staking' })).toBeTruthy();
     expect(screen.getByText('Frozen (v1 held): REL-01, same-commit voting, SS-02, SS-06')).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Explore' }));
+    fireEvent.click(within(nav).getByRole('link', { name: 'Explore' }));
     await waitFor(() => expect(window.location.hash).toBe('#/'));
     expect(await screen.findByRole('heading', { name: 'Models, without the gatekeepers.' })).toBeTruthy();
   });
