@@ -160,8 +160,19 @@ export function createHub({ settings, cache, transport, fetch }: HubOptions): Hu
 
   const getRepo = (id: Hex) => chain(address, 'getRepo', [id],
     async () => required(await registry.getRepo(id), 'Repository'));
-  const getCommit = (hash: Hex) => chain(address, 'getCommit', [hash],
-    async () => required(await registry.getCommit(hash), 'Commit'), true);
+  async function getCommit(hash: Hex, expectedRepo?: Hex): Promise<Commit> {
+    // Check the key before persisting an immutable entry. Repository membership
+    // is specific to the caller and must also be checked on cache hits.
+    const commit = await chain(address, 'getCommit.v2', [hash], async () => {
+      const value = required(await registry.getCommit(hash), 'Commit');
+      if (value.commitHash !== hash) throw new Error('Unexpected commit hash');
+      return value;
+    }, true);
+    if (expectedRepo !== undefined && commit.repoId !== expectedRepo) {
+      throw new Error('Commit belongs to another repository');
+    }
+    return commit;
+  }
   const getSlug = (id: Hex) => chain(address, 'slugOf', [id],
     async () => required(await registry.slugOf(id), 'Slug'));
   const headOf = (id: Hex) => chain(address, 'headOf', [id], () => registry.headOf(id));
@@ -174,7 +185,7 @@ export function createHub({ settings, cache, transport, fetch }: HubOptions): Hu
   async function row(repoId: Hex): Promise<RepoRow> {
     const ref = await reference(repoId);
     const hash = await headOf(repoId);
-    const head = hash === zeroHash ? null : await getCommit(hash);
+    const head = hash === zeroHash ? null : await getCommit(hash, repoId);
     return { ...ref, head, manifest: head && await content(head.manifestCID) };
   }
 
@@ -211,7 +222,7 @@ export function createHub({ settings, cache, transport, fetch }: HubOptions): Hu
       while (hash !== zeroHash) {
         if (seen.has(hash)) throw new Error('Registry cycle detected');
         seen.add(hash);
-        const commit = await getCommit(hash);
+        const commit = await getCommit(hash, id);
         history.push(commit);
         hash = commit.parentHash;
       }

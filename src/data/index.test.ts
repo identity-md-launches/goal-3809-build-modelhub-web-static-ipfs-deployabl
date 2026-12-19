@@ -164,6 +164,25 @@ it('handles missing records, unknown slugs and malformed identifiers as typed re
   expect(await hub.repo('0x12')).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
 });
 
+it('rejects mismatched revisions before caching or fetching and allows a retry', async () => {
+  const { hub, answers, fetch, commit } = await setup();
+  answers.getCommit = () => ({ ...commit, commitHash: previous });
+  expect(await hub.byCommit(head)).toMatchObject({ ok: false, error: { code: 'READ_FAILED' } });
+  expect(fetch).not.toHaveBeenCalled();
+  answers.getCommit = () => commit;
+  expect(data(await hub.byCommit(head)).commit).toEqual(commit);
+});
+
+it('does not attach another repository’s cached commit to a row or history', async () => {
+  const { hub, answers, fetch } = await setup();
+  await hub.byCommit(head);
+  answers.headOf = () => head;
+  for (const result of [await hub.repo(child), await hub.history(child)]) {
+    expect(result).toMatchObject({ ok: false, error: { code: 'READ_FAILED' } });
+  }
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
 it('reports cycles without returning incomplete history', async () => {
   const { hub, answers, commit } = await setup();
   answers.getCommit = () => ({ ...commit, parentHash: head });
