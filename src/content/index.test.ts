@@ -84,6 +84,16 @@ describe('verified content', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('never accepts a valid CAR for a different requested root or caches its metadata', async () => {
+    const requested = await car();
+    const other = await car(json.replace('test-model', 'other-model'));
+    const cache = { set: vi.fn(async () => {}) };
+    const load = createContentLoader({ settings, cache, fetch: other.fetch });
+    expect(await load(requested.id)).toMatchObject({ ok: false, code: 'MISSING_ROOT' });
+    expect(other.fetch).toHaveBeenCalledTimes(1);
+    expect(cache.set).not.toHaveBeenCalled();
+  });
+
   it('rejects altered CAR bytes before parsing the damaged JSON', async () => {
     const { body, fetch, id } = await car();
     body[body.length - 1] ^= 1;
@@ -167,6 +177,21 @@ describe('verified content', () => {
     expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
   });
 
+  it('returns fresh verified content even if the metadata write stalls', async () => {
+    const { id, fetch } = await car();
+    const cache = { set: vi.fn(() => new Promise<void>(() => {})) };
+    vi.useFakeTimers();
+    try {
+      const pending = createContentLoader({ settings, cache, fetch })(id);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(cache.set).toHaveBeenCalledTimes(1);
+      expect(await pending).toMatchObject({ ok: true, manifest });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('can cancel while metadata storage is still pending', async () => {
     const { id, fetch } = await car();
     const controller = new AbortController();
@@ -240,6 +265,28 @@ describe('Arweave dispatch', () => {
     });
     const url = settings.arweaveGatewayUrl + 'tx/' + header.id;
     expect(fetch.mock.calls.map(([endpoint]) => endpoint)).toEqual([url, url + '/data.bin']);
+  });
+
+  it('rejects a genuine signature relabelled with a different transaction ID', async () => {
+    const id = encode((await sha256.digest(data)).digest);
+    const fetch = gateway({ ...header, id });
+    expect(await loader(fetch)(id)).toMatchObject({ ok: false, code: 'WRONG_ID' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('honors cancellation during the second request without storing metadata', async () => {
+    const controller = new AbortController();
+    const cache = { set: vi.fn(async () => {}) };
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockImplementationOnce(async () => Response.json(header))
+      .mockImplementationOnce(async () => {
+        controller.abort();
+        return new Response(data);
+      });
+    const load = createContentLoader({ settings, cache, fetch });
+    expect(await load(header.id, controller.signal)).toMatchObject({ ok: false, code: 'ABORTED' });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(cache.set).not.toHaveBeenCalled();
   });
 
   it('rejects altered signed fields before requesting data', async () => {

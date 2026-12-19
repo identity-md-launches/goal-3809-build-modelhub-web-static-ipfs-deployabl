@@ -53,20 +53,26 @@ function cancelled(): ContentError {
   return { ok: false, code: 'ABORTED', message: 'Manifest load cancelled' };
 }
 
-// Cache.set cannot cancel an IndexedDB transaction. Let the caller leave while it commits.
-async function waitForMetadata(write: Promise<void>, signal?: AbortSignal): Promise<void> {
-  if (!signal) return write;
-  return new Promise<void>((resolve, reject) => {
-    const stop = () => resolve();
-    if (signal.aborted) stop();
-    else signal.addEventListener('abort', stop, { once: true });
-    void write.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+// IndexedDB writes cannot be cancelled. Bound the wait even when the caller
+// supplied no signal, and handle late failures after the caller has left.
+function waitForMetadata(write: Promise<void>, signal?: AbortSignal): Promise<void> {
+  return new Promise<void>(resolve => {
+    function finish() {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    }
+    const timer = setTimeout(finish, 1_000);
+    if (signal?.aborted) finish();
+    else signal?.addEventListener('abort', finish, { once: true });
+    void write.then(finish, finish);
   });
 }
 
 /**
  * Every load requires verified retrieval, including after a prior successful load.
  * Metadata in the caller's IndexedDB cache contains no proof and cannot enable offline rendering.
+ * Metadata writes are best effort and may finish after the loader returns.
  * ABORTED denotes caller cancellation. Verifier deadlines return TIMEOUT.
  */
 export function createContentLoader({ settings, cache, fetch }: ContentOptions): ContentLoader {
