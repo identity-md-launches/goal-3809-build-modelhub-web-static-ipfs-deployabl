@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Address, CopyButton, HashText, MODEL_RELATIONS, RegistryLabel, RelationBadge, SlugWithOwner } from './index';
 import type { Bytes32 } from './index';
+import '../../test/patience';
 
 const address = '0x733e096be00cd6c20ef0ee06258f4bf48ff3324b';
 const hash: Bytes32 = `0x${'0123456789abcdef'.repeat(4)}`;
@@ -63,6 +64,29 @@ describe('CopyButton', () => {
     expect(input.selectionStart).toBe(0);
     expect(input.selectionEnd).toBe(hash.length);
     expect(screen.getByRole('status').textContent).toMatch(/Clipboard unavailable/);
+  });
+
+  it('focuses and selects the manual-copy field in the same commit that inserts it', async () => {
+    writeText.mockRejectedValue(new Error('Permission denied'));
+    const { container } = render(<CopyButton value={hash} label="hash" />);
+    // Mutation callbacks run before passive effects, so this catches delayed focus.
+    const inserted = new Promise<{ focused: boolean; selected: number }>((resolve) => {
+      new MutationObserver((_, observer) => {
+        const input = container.querySelector('textarea');
+        if (!input) return;
+        observer.disconnect();
+        resolve({ focused: document.activeElement === input, selected: input.selectionEnd - input.selectionStart });
+      }).observe(container, { childList: true, subtree: true });
+    });
+    const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const previous = actGlobal.IS_REACT_ACT_ENVIRONMENT;
+    actGlobal.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      screen.getByRole('button', { name: 'Copy hash' }).click();
+      expect(await inserted).toEqual({ focused: true, selected: hash.length });
+    } finally {
+      actGlobal.IS_REACT_ACT_ENVIRONMENT = previous;
+    }
   });
 
   it('can retry after clipboard denial', async () => {

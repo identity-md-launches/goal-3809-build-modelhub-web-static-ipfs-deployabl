@@ -5,6 +5,7 @@ import { FROZEN_NOTICE } from '../../chain/staking';
 import { HubProvider, type Hub, type StakingSnapshot } from '../../data';
 import { createFakeHub } from '../../data/testing';
 import StakingView from './index';
+import '../../../test/patience';
 
 afterEach(cleanup);
 

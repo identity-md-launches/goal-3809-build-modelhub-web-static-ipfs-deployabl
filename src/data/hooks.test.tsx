@@ -4,6 +4,7 @@ import { toHex } from 'viem';
 import { expect, it, vi } from 'vitest';
 import { HubProvider, useHub, useLoad, type HubResult, type RepoPage } from './index';
 import { createFakeHub } from './testing';
+import '../../test/patience';
 
 it('provides a fake hub and reloads a failed lookup', async () => {
   const history = vi.fn()

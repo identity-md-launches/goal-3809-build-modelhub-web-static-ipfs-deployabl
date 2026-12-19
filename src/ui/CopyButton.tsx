@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 /** Clipboard text and a human-readable description, e.g. "owner address". */
 export interface CopyButtonProps {
@@ -24,7 +24,8 @@ export function CopyButton({ value, label = 'value', className = '' }: CopyButto
     return () => { request.current += 1; };
   }, [value]);
 
-  useEffect(() => {
+  // Layout effect: the field must never be in the document without its focus and selection.
+  useLayoutEffect(() => {
     if (state === 'manual') {
       manual.current?.focus();
       manual.current?.select();

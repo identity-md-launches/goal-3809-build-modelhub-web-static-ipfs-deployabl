@@ -10,6 +10,7 @@ import type { ContentError } from '../../content';
 import type { Manifest } from '../../manifest';
 import { createFakeHub } from '../../data/testing';
 import ModelCardView, { CommitView } from './index';
+import '../../../test/patience';
 
 const repoId = `0x${'11'.repeat(32)}` as Hex;
 const repoId2 = `0x${'22'.repeat(32)}` as Hex;

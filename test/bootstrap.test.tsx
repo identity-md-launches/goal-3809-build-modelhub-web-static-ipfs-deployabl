@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import App from '../src/App';
 import { resolveSettings, settings } from '../src/settings';
 import { buildFixtures, testSettings, type Fixtures } from './e2e/fixtures';
+import './patience';
 
 let fx: Fixtures;
 

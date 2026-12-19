@@ -6,6 +6,7 @@ import { createFakeHub } from '../../data/testing';
 import { parseImmutableId, sha256HexOfText } from '../../manifest';
 import { MAX_BROWSER_HASH_BYTES } from '../../files';
 import FilesView from './index';
+import '../../../test/patience';
 
 afterEach(cleanup);
 

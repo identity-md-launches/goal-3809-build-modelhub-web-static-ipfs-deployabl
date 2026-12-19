@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
 import { MODEL_RELATIONS, formatRoute, navigate, parseHash, useRoute } from './index';
 import type { Bytes32, Route } from './index';
+import '../../test/patience';
 
 const repoId: Bytes32 = `0x${'aB'.repeat(32)}`;
 const commitHash: Bytes32 = `0x${'cD'.repeat(32)}`;

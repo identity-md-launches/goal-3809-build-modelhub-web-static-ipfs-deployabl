@@ -116,6 +116,8 @@ function missing(what: string): never {
 }
 
 export interface Fixtures {
+  /** Every JSON-RPC method requested through `rpc` transports. */
+  readonly methods: Set<string>;
   /** A viem transport answering the view ABIs; `fail` rejects every request. */
   rpc(options?: { fail?: boolean }): Transport;
   /** A gateway fetch serving CAR files; `fail` answers 503 for every request. */
@@ -203,7 +205,10 @@ export async function buildFixtures(): Promise<Fixtures> {
 
   const handlers: Record<string, Handler> = { ...registry, ...reputation, ...staking };
 
+  const methods = new Set<string>();
+
   return {
+    methods,
     rpc(options = {}) {
       const abis = new Map<string, Abi>([
         [testSettings.modelRegistryAddress.toLowerCase(), registryAbi as Abi],
@@ -212,6 +217,7 @@ export async function buildFixtures(): Promise<Fixtures> {
       ]);
       return custom({
         async request({ method, params }) {
+          methods.add(method);
           if (options.fail) throw new Error('RPC endpoint unavailable');
           if (method === 'eth_chainId') return numberToHex(11155111);
           if (method === 'eth_blockNumber') return numberToHex(7_000_000n);

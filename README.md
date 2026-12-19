@@ -66,8 +66,9 @@ Every link is a relative hash link (`#/...`), so the app works beneath an IPFS s
 ## Tests
 
 - `npm test` runs every `*.test.ts(x)` under `src/` and `test/`.
-- `test/e2e/app.e2e.test.tsx` renders `App` over a mocked RPC transport (calldata decoded from the real ABIs, results ABI-encoded) and a mocked gateway that serves real CAR files. It walks the five views, deep links, and the RPC and gateway failure states. Fixtures are in `test/e2e/fixtures.ts`.
+- `test/e2e/app.e2e.test.tsx` renders `App` over a mocked RPC transport (calldata decoded from the real ABIs, results ABI-encoded) and a mocked gateway that serves real CAR files. It walks the five views, deep links, and the RPC and gateway failure states, and checks that only view reads reach the RPC. Fixtures are in `test/e2e/fixtures.ts`.
 - `test/bootstrap.test.tsx` covers settings and hash navigation through the app shell.
+- `test/patience.ts` gives UI tests a longer wait budget, so a loaded machine does not fail them. Import it in any test that uses `findBy*` or `waitFor`.
 - No test contacts the network.
 
 ## Release

@@ -5,6 +5,7 @@ import type { Attestation, Benchmark } from '../../chain/reputation';
 import { HubProvider, type Hub, type HubResult, type Reputation, type RepoRow } from '../../data';
 import { createFakeHub } from '../../data/testing';
 import ReputationView, { benchmarkValue } from './index';
+import '../../../test/patience';
 
 const repoId = `0x${'11'.repeat(32)}` as Hex;
 const head = `0x${'aa'.repeat(32)}` as Hex;

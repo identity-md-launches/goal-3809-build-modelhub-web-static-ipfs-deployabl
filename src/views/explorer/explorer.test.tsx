@@ -6,6 +6,7 @@ import { createFakeHub } from '../../data/testing';
 import type { Manifest } from '../../manifest/types';
 import type { ExplorerQuery } from '../../ui';
 import ExplorerView, { EXPLORER_PAGE_SIZE, matches } from './index';
+import '../../../test/patience';
 
 const owner = '0x733e096be00cd6c20ef0ee06258f4bf48ff3324b' as const;
 const otherOwner = '0xfd79f7f9e45f8cdafa5950c000f3a83a83fac026' as const;
