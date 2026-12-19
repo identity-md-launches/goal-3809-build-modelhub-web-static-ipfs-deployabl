@@ -42,7 +42,9 @@ function transact<T>(db: IDBDatabase, mode: IDBTransactionMode,
   });
 }
 
-/** Storage failures switch the handle to an empty in-memory cache.
+/** Storage failures retry the operation in an isolated in-memory cache.
+ * Check persistent after operations. While false, changes (including deletes)
+ * are lost on close or reload, and reopening may expose older disk entries.
  * Explicit close and database upgrades retire the handle permanently. */
 export async function openCache({ name = 'modelhub-web' }: { name?: string } = {}): Promise<Cache> {
   let db = await connect(name).catch(() => undefined);
@@ -56,6 +58,8 @@ export async function openCache({ name = 'modelhub-web' }: { name?: string } = {
 
   function close() {
     closed = true;
+    // Future reads must reach the closed check even if a load is still pending.
+    pending.delete(cache);
     disconnect();
     memory.clear();
   }
@@ -79,7 +83,7 @@ export async function openCache({ name = 'modelhub-web' }: { name?: string } = {
     return fallback();
   }
 
-  return {
+  const cache: Cache = {
     get persistent() { return !!db; },
     get: (key) => run('readonly', store => store.get(key), () => structuredClone(memory.get(key))),
     async set(key, value) {
@@ -102,6 +106,7 @@ export async function openCache({ name = 'modelhub-web' }: { name?: string } = {
     },
     close,
   };
+  return cache;
 }
 
 // Tag composite and non-JSON ABI values to distinguish e.g. 1n from "1".
@@ -142,8 +147,11 @@ const pending = new WeakMap<Cache, Map<string, Promise<CachedResult<unknown>>>>(
 async function refresh<T>(cache: Cache, key: string, policy: Policy,
   load: () => Promise<T>): Promise<CachedResult<T>> {
   const prior = await cache.get<Entry<T>>(key);
-  if (prior && (policy.immutable || Date.now() - prior.storedAt < (policy.maxAgeMs ?? 0))) {
-    return { ...prior, fresh: true };
+  if (prior) {
+    const age = Date.now() - prior.storedAt;
+    if (policy.immutable || (age >= 0 && age < (policy.maxAgeMs ?? 0))) {
+      return { ...prior, fresh: true };
+    }
   }
   let value: T;
   try {

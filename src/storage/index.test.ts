@@ -111,6 +111,8 @@ it('releases the connection on version change and rejects closed operations', as
   const cache = await openCache({ name });
   const upgraded = await result(indexedDB.open(name, 2));
   upgraded.close();
+  expect(cache.persistent).toBe(false);
+  await expect(cache.get('k')).rejects.toThrow(/closed/);
   cache.close();
   await expect(cache.get('k')).rejects.toThrow(/closed/);
   await expect(cache.set('k', 1)).rejects.toThrow(/closed/);
@@ -131,4 +133,56 @@ it('falls back on blocked open and releases any late connection', async () => {
   open.mockRestore();
   await result(indexedDB.deleteDatabase('blocked-test'));
   cache.close();
+});
+
+it('keeps a closed handle from joining an outstanding cache hit', async () => {
+  const cache = await openCache();
+  const load = vi.fn(async () => 10);
+  const read = () => cached(cache, 'fixture', { immutable: true }, load);
+  const saved = await read();
+  const first = read();
+  cache.close();
+  await expect(read()).rejects.toThrow(/closed/);
+  expect(await first).toEqual(saved);
+  expect(load).toHaveBeenCalledTimes(1);
+});
+
+it('revalidates mutable entries when the clock moves behind storedAt', async () => {
+  const cache = await openCache();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(100);
+  const load = vi.fn(async () => 2).mockResolvedValueOnce(1);
+  const read = () => cached(cache, 'clock', { maxAgeMs: 10 }, load);
+  await read();
+  clock.mockReturnValue(80);
+  expect(await read()).toEqual({ value: 2, storedAt: 80, fresh: true });
+  cache.close();
+});
+
+it('retries an aborted write in memory and leaves disk untouched', async () => {
+  const name = 'abort-test';
+  const cache = await openCache({ name });
+  await cache.set('key', 1n);
+  const transaction = IDBDatabase.prototype.transaction;
+  vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementationOnce(function (
+    this: IDBDatabase, ...args: Parameters<IDBDatabase['transaction']>
+  ) {
+    const tx = transaction.apply(this, args);
+    queueMicrotask(() => tx.abort());
+    return tx;
+  });
+  await cache.set('key', 2n);
+  expect(cache.persistent).toBe(false);
+  expect(await cache.get('key')).toBe(2n);
+  cache.close();
+  const reopened = await openCache({ name });
+  expect(await reopened.get('key')).toBe(1n);
+  reopened.close();
+});
+
+it('distinguishes typed arguments and canonicalizes nested tuples', () => {
+  const address = '0x' + 'AB'.repeat(20);
+  const key = (arg: unknown) => chainKey({ chainId: 1, address, functionName: 'fixture', args: [arg] });
+  expect(key({ owner: address, index: 5n })).toBe(key({ index: 5n, owner: address.toLowerCase() }));
+  expect(new Set([1n, 1, '1', ['bigint', '1'], new Uint8Array([1]), [1], null, undefined]
+    .map(key)).size).toBe(8);
 });
