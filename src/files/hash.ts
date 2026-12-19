@@ -1,10 +1,10 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 
-/** Files at or above this size (2 GiB) are never hashed in the browser. */
-export const MAX_BROWSER_HASH_BYTES = 2 * 1024 ** 3;
+/** Exclusive browser hashing limit of 2 GB (2,000,000,000 bytes). */
+export const MAX_BROWSER_HASH_BYTES = 2_000_000_000;
 
-/** True only when `size` is a non-negative number strictly below {@link MAX_BROWSER_HASH_BYTES}. */
+/** True for non-negative sizes strictly below 2,000,000,000 bytes. */
 export function canHashInBrowser(size: number): boolean {
   return typeof size === 'number' && Number.isFinite(size) && size >= 0 && size < MAX_BROWSER_HASH_BYTES;
 }
@@ -51,8 +51,10 @@ function normalizeExpected(hex: string): string | null {
 /**
  * Streams `blob.stream()` through SHA-256 chunk by chunk (the whole file is
  * never held in memory) and compares the digest and size with the manifest.
- * Rejects without reading when the blob is at or over {@link MAX_BROWSER_HASH_BYTES},
- * and with an `AbortError` (or the signal's reason) when `signal` aborts.
+ * Declared and streamed sizes must both be below 2,000,000,000 bytes.
+ * Rejects oversized blobs before opening the stream. If a chunk reaches or
+ * crosses the limit, cancels the reader before hashing that chunk and rejects
+ * with a RangeError. Aborts reject with an AbortError or the signal's reason.
  */
 export async function hashFile(blob: HashableBlob, options: HashFileOptions): Promise<HashFileResult> {
   const { expectedSha256, expectedSize, signal, onProgress } = options;
@@ -76,8 +78,10 @@ export async function hashFile(blob: HashableBlob, options: HashFileOptions): Pr
       if (done) break;
       if (!value || value.byteLength === 0) continue;
       read += value.byteLength;
-      if (read >= MAX_BROWSER_HASH_BYTES) {
-        throw new RangeError('Stream exceeded the in-browser hashing limit');
+      if (!canHashInBrowser(read)) {
+        throw new RangeError(
+          `Stream must be under ${MAX_BROWSER_HASH_BYTES} bytes for in-browser hashing. Use modelhub-cli manifest verify.`,
+        );
       }
       hasher.update(value);
       onProgress?.(read, blob.size);

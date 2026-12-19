@@ -156,8 +156,8 @@ describe('formatBytes', () => {
 });
 
 describe('canHashInBrowser', () => {
-  it('is true strictly below 2 GiB', () => {
-    expect(MAX_BROWSER_HASH_BYTES).toBe(2147483648);
+  it('is true strictly below 2 GB', () => {
+    expect(MAX_BROWSER_HASH_BYTES).toBe(2_000_000_000);
     expect(canHashInBrowser(0)).toBe(true);
     expect(canHashInBrowser(MAX_BROWSER_HASH_BYTES - 1)).toBe(true);
     expect(canHashInBrowser(MAX_BROWSER_HASH_BYTES)).toBe(false);
@@ -209,11 +209,32 @@ describe('hashFile', () => {
     const result = await hashFile(blob as HashableBlob, { expectedSha256: expected, expectedSize: data.byteLength });
     expect(result.hashMatches).toBe(true);
   });
-  it('refuses a file at the limit without reading it', async () => {
-    const stream = vi.fn();
-    const huge = { size: MAX_BROWSER_HASH_BYTES, stream } as unknown as HashableBlob;
-    await expect(hashFile(huge, { expectedSha256: expected, expectedSize: MAX_BROWSER_HASH_BYTES })).rejects.toThrow(RangeError);
+  it.each([2_000_000_000, 2_000_000_001])('refuses %i declared bytes before opening the stream', async (size) => {
+    const stream = vi.fn<HashableBlob['stream']>();
+    await expect(hashFile({ size, stream }, { expectedSha256: expected, expectedSize: size })).rejects.toThrow(RangeError);
     expect(stream).not.toHaveBeenCalled();
+  });
+  it.each([2_000_000_000, 2_000_000_001])('cancels an understated stream at %i cumulative bytes', async (total) => {
+    // Simulate only the final chunk's byte count. Neither chunk alone reaches the limit.
+    const last = new Uint8Array(1);
+    Object.defineProperty(last, 'byteLength', { value: total - data.byteLength });
+    const pending = [data, last];
+    const cancel = vi.fn();
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const chunk = pending.shift();
+        if (chunk) controller.enqueue(chunk);
+        else controller.close();
+      },
+      cancel,
+    }, { highWaterMark: 0 });
+    const onProgress = vi.fn();
+    const blob = { size: data.byteLength, stream: () => stream };
+    await expect(hashFile(blob, { expectedSha256: expected, expectedSize: blob.size, onProgress }))
+      .rejects.toThrow(RangeError);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(stream.locked).toBe(false);
+    expect(onProgress.mock.calls).toEqual([[data.byteLength, blob.size]]);
   });
   it('accepts a stand-in just under the limit', async () => {
     const blob = chunkedBlob(chunks, MAX_BROWSER_HASH_BYTES - 1);
