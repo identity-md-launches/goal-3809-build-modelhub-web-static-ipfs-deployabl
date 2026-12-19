@@ -1,0 +1,28 @@
+{
+  "name": "modelhub-web",
+  "commit": "3b1180411a00697dea584c18a32634065875937a",
+  "buildCommand": "node scripts/restore.mjs && npm run build",
+  "node": "v24.21.0",
+  "files": [
+    {
+      "path": "dist/assets/ccip-Dprpz7z5.js",
+      "size": 4464,
+      "sha256": "177771ac68566a6ecb0b2f4bead1bbc713b4c30022a937d3dfbe47e21a7d1df9"
+    },
+    {
+      "path": "dist/assets/index-B2x1hrVs.css",
+      "size": 15310,
+      "sha256": "4ee8e2102c88053646b6fb3f4ea38aefa82d2ac21a1749fff80970185e8b30c6"
+    },
+    {
+      "path": "dist/assets/index-CTogxNkp.js",
+      "size": 884080,
+      "sha256": "d80d4deff2da8234c47c14b929b2237ba86cb3d4f440441b97036c7eef611477"
+    },
+    {
+      "path": "dist/index.html",
+      "size": 578,
+      "sha256": "0e0ccf1bcfc28b90923e7afa43e9fc501bfaf6a3489834bedc6f07eda3b35d5f"
+    }
+  ]
+}
