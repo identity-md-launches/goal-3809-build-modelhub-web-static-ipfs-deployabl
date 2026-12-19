@@ -8,7 +8,7 @@ import {
 import type { Manifest } from '../../manifest';
 import {
   Address, AsyncState, HashText, Markdown, Notice, RegistryLabel, RelationBadge, SlugWithOwner,
-  formatRoute, type Bytes32,
+  formatRoute, hasFrontMatter, type Bytes32,
 } from '../../ui';
 import './card.css';
 
@@ -58,14 +58,14 @@ interface IdentityProps {
 function RepoIdentity({ slug, owner, repoId }: IdentityProps) {
   if (!ADDRESS.test(owner)) {
     return (
-      <div className="model-card-identity">
-        <code className="ui-identifier">{slug || '(unnamed repository)'}</code>
-        <span className="ui-muted">owner unavailable</span>
-        <span className="ui-slug-hint">slugs are first-come and prove nothing</span>
+      <div className="ui-kit ui-slug-with-owner model-card-identity">
+        <h1 className="ui-slug-line"><code className="ui-identifier">{slug || '(unnamed repository)'}</code></h1>
+        <div className="ui-owner"><span className="ui-muted">owner unavailable</span></div>
+        <p className="ui-slug-hint">slugs are first-come and prove nothing</p>
       </div>
     );
   }
-  return <SlugWithOwner slug={slug} owner={asAddress(owner)} repoId={repoId} />;
+  return <SlugWithOwner slug={slug} owner={asAddress(owner)} repoId={repoId} headingLevel={1} />;
 }
 
 /** Frame with the statements that are always visible on a model card. */
@@ -120,9 +120,9 @@ function RepoSummary({ row }: { readonly row: RepoRow }) {
   const { repo } = row;
   return (
     <section className="model-card-section" aria-label="Repository details">
-      <h1 className="model-card-title">
+      <div className="model-card-title">
         <RepoIdentity slug={row.slug} owner={repo.owner} repoId={asAddress(row.repoId) as Bytes32} />
-      </h1>
+      </div>
       <p className="model-card-meta">
         <RelationBadge relation={repo.relation} />
         <span className="ui-muted">repo ID</span>
@@ -206,6 +206,11 @@ function ReadmeSection({ content }: { readonly content: ContentSuccess }) {
       {readme.status === 'verified' ? (
         <>
           <p className="ui-muted">Verified against the manifest's README SHA-256.</p>
+          {hasFrontMatter(readme.text) && (
+            <p className="ui-muted model-card-front-matter">
+              YAML front matter is hidden below. The SHA-256 covers the original text, front matter included.
+            </p>
+          )}
           <Markdown className="model-card-readme">{readme.text}</Markdown>
         </>
       ) : readme.status === 'absent' ? (

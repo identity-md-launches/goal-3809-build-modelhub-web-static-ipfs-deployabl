@@ -53,21 +53,29 @@ export interface SlugWithOwnerProps {
   readonly slug: string;
   readonly owner: `0x${string}`;
   readonly repoId: Bytes32;
+  /** Renders the slug as a heading of this level (the model card's title). */
+  readonly headingLevel?: 1 | 2 | 3;
   readonly className?: string;
 }
 
-/** Links to a repository and displays its owner and the permanent slug trust hint. */
-export function SlugWithOwner({ slug, owner, repoId, className = '' }: SlugWithOwnerProps) {
+/**
+ * Links to a repository and displays its owner and the permanent slug trust hint.
+ * Three stacked lines: the slug (wraps anywhere), the full owner address in
+ * monospace, and the hint on a line of its own. Only the slug is the heading, so
+ * page-title typography never reaches the address or the hint.
+ */
+export function SlugWithOwner({ slug, owner, repoId, headingLevel, className = '' }: SlugWithOwnerProps) {
   const hintId = useId();
+  const Line = headingLevel ? (`h${headingLevel}` as const) : 'div';
   return (
     <div className={`ui-kit ui-slug-with-owner ${className}`}>
-      <div className="ui-slug-row">
+      <Line className="ui-slug-line">
         <a className="ui-slug" href={formatRoute({ kind: 'model', repoId, tab: 'card' })} aria-describedby={hintId}>
           {slug || '(unnamed repository)'}
         </a>
-        <span className="ui-owner"><span className="ui-muted">Owner</span><Address value={owner} label="repository owner" /></span>
-      </div>
-      <span id={hintId} className="ui-slug-hint">slugs are first-come and prove nothing</span>
+      </Line>
+      <div className="ui-owner"><span className="ui-muted">Owner</span><Address value={owner} label="repository owner" /></div>
+      <p id={hintId} className="ui-slug-hint">slugs are first-come and prove nothing</p>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Markdown } from './index';
+// The kit exports a lazy wrapper; these tests exercise the renderer itself.
+import { Markdown } from './Markdown';
 
 const noFetch = vi.fn(() => { throw new Error('Tests must not access the network.'); });
 beforeEach(() => {

@@ -20,8 +20,8 @@ describe('settings', () => {
   it('defaults to Sepolia and the configured contracts and gateways', () => {
     expect(settings.chainId).toBe(11155111);
     expect(settings.chain.id).toBe(11155111);
-    expect(settings.rpcUrl).toMatch(/^https:\/\//);
-    expect(settings.ipfsGatewayUrl).toBe('https://ipfs.io/ipfs/');
+    expect(settings.rpcUrl).toBe('https://ethereum-sepolia-rpc.publicnode.com/');
+    expect(settings.ipfsGatewayUrl).toBe('https://gateway.pinata.cloud/ipfs/');
     expect(settings.arweaveGatewayUrl).toBe('https://arweave.net/');
     expect(settings.modelRegistryAddress).toBe('0x733e096be00cd6c20ef0ee06258f4bf48ff3324b');
     expect(settings.agentReputationAdapterAddress).toBe('0xfd79f7f9e45f8cdafa5950c000f3a83a83fac026');

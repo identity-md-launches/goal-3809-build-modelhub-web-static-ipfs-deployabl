@@ -10,12 +10,12 @@ From the repository root, use Node.js 20.19+ or 22.12+ and npm 10+. Restore the 
 node scripts/restore.mjs
 ```
 
-Export any overrides in the build shell before running Vite. Leave a variable unset to use its default. All six values are **public and fixed at build time**. Never put secrets or private API keys in them. Changing the environment after pinning has no effect.
+Export any overrides in the build shell before running Vite, or put them in `.env.local` (start from [docs/env.example](env.example)). Leave a variable unset to use its default. All six values are **public and fixed at build time**. Never put secrets or private API keys in them. Changing the environment after pinning has no effect.
 
 | Variable in [src/settings.ts](../src/settings.ts) | Default |
 | --- | --- |
-| `VITE_RPC_URL` | viem Sepolia `sepolia.rpcUrls.default.http[0]` |
-| `VITE_IPFS_GATEWAY_URL` | `https://ipfs.io/ipfs/` |
+| `VITE_RPC_URL` | `https://ethereum-sepolia-rpc.publicnode.com` |
+| `VITE_IPFS_GATEWAY_URL` | `https://gateway.pinata.cloud/ipfs/` |
 | `VITE_ARWEAVE_GATEWAY_URL` | `https://arweave.net/` |
 | `VITE_MODEL_REGISTRY_ADDRESS` | `0x733e096be00cd6c20ef0ee06258f4bf48ff3324b` |
 | `VITE_AGENT_REPUTATION_ADAPTER_ADDRESS` | `0xfd79f7f9e45f8cdafa5950c000f3a83a83fac026` |
@@ -30,7 +30,7 @@ npm run build
 node release/verify.mjs
 ```
 
-The build typechecks and emits `dist/`. Stop before pinning if either command fails. If the verifier is missing, use a checkout with the release step landed. Check the exact output you intend to pin and leave it unchanged.
+The build typechecks and emits `dist/`. Stop before pinning if either command fails. `verify.mjs` compares `dist/` with the committed `release/manifest.json`, which records a build made with the defaults: a build with overrides has other file hashes, so record it first with the steps in [release/README.md](../release/README.md). If the verifier is missing, use a checkout with the release step landed. Check the exact output you intend to pin and leave it unchanged.
 
 ## 2. Test beneath a subpath
 
@@ -52,7 +52,7 @@ With an initialized, online [Kubo node](https://docs.ipfs.tech/reference/kubo/cl
 ipfs add -r --cid-version 1 dist/
 ```
 
-Take the CID from the final `dist` directory line. Save it with the release revision. Check the recursive pin and root entries after substituting that CID.
+Take the CID from the final `dist` directory line. Save it with the release revision. For the committed build it must equal the `ipfs.cid` in `release/manifest.json`, which `node release/cid.mjs` also prints without a node or a network. Check the recursive pin and root entries after substituting that CID.
 
 ```sh
 ipfs pin ls --type=recursive '<CID>'
@@ -61,13 +61,13 @@ ipfs ls '<CID>'
 
 Expect `index.html` and `assets` directly at the root. A lone `dist` entry means an extra wrapper was added. Keep the node online while a pinning service fetches the root CID recursively. Wait for the service to report **pinned** for that CID.
 
-Alternatively, upload `dist/` as a directory to a pinning service with CIDv1 selected. Preserve the hierarchy, check the same root entries and use the service's confirmed directory CID. Keep a persistent pin even after gateways start serving the site.
+Alternatively, run `node release/cid.mjs --car site.car` and upload `site.car` to a pinning service that accepts CAR files: the service then pins exactly that root CID. Or upload `dist/` as a directory to a pinning service with CIDv1 selected. Preserve the hierarchy, check the same root entries and use the service's confirmed directory CID. Keep a persistent pin even after gateways start serving the site.
 
 ## 4. Check two independent gateways
 
 Use the same directory CID on both gateways. For example, open
 
-- `https://ipfs.io/ipfs/<CID>/#/`
+- `https://gateway.pinata.cloud/ipfs/<CID>/#/`
 - `https://dweb.link/ipfs/<CID>/#/`
 
 On each, follow any site redirect, open `#/staking` and hard-refresh. Check that the page shows Sepolia and that scripts and styles return the expected files. Compare asset filenames with the verified `dist/index.html`. If assets fail, check the root layout and trailing slash before changing ENS.

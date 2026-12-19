@@ -97,10 +97,11 @@ function ModelPage({ route }: { route: Extract<Route, { kind: 'model' }> }) {
   const { repoId, tab, commit } = route;
   return (
     <section className="model-page" aria-label="Model">
-      <nav aria-label="Model sections" className="model-tabs">
+      <nav aria-label="Model sections" className="ui-kit ui-tablist model-tabs">
         {MODEL_TABS.map(({ tab: id, label }) => (
           <a
             key={id}
+            className="ui-tab"
             href={formatRoute({ kind: 'model', repoId, tab: id, commit })}
             aria-current={id === tab ? 'page' : undefined}
           >

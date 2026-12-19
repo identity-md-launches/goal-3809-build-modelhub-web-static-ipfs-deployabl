@@ -6,7 +6,7 @@ import {
   type ReputationPage, type ReputationPageRequest,
 } from '../chain/reputation';
 import { createStakingReader, type StakingSnapshot } from '../chain/staking';
-import { createContentLoader, type ContentError, type ContentResult, type ContentSuccess } from '../content';
+import type { ContentError, ContentLoader, ContentResult, ContentSuccess } from '../content';
 import type { Settings } from '../settings';
 
 export { HubProvider, useHub, useLoad, type LoadState } from './hooks';
@@ -146,7 +146,22 @@ export function createHub({ settings, cache, transport, fetch }: HubOptions): Hu
   const registry = createRegistryReader({ client, address });
   const adapter = createReputationReader({ client, address: settings.agentReputationAdapterAddress });
   const staking = createStakingReader({ client, address: settings.securityStakingAddress });
-  const content = createContentLoader({ settings, cache, fetch });
+
+  // The verifier (CAR and DAG-PB proofs, Arweave, manifest parsing) is its own
+  // chunk, fetched on the first manifest load. Nothing is trusted until it has
+  // run: a chunk that fails to load is an unverified manifest, retried next call.
+  let verifier: Promise<ContentLoader> | undefined;
+  const content: ContentLoader = async (manifestCID, signal) => {
+    let load: ContentLoader;
+    try {
+      verifier ??= import('../content').then(module => module.createContentLoader({ settings, cache, fetch }));
+      load = await verifier;
+    } catch {
+      verifier = undefined;
+      return { ok: false, code: 'TRANSPORT', message: 'Could not load the verification code' };
+    }
+    return load(manifestCID, signal);
+  };
 
   // Revalidate mutable reads after one Sepolia slot. Never present stale fallback
   // values as current ownership, reputation or staking data.

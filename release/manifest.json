@@ -1,28 +1,52 @@
 {
   "name": "modelhub-web",
-  "commit": "3b1180411a00697dea584c18a32634065875937a",
+  "commit": "443cab6d99c08192a59baf1bba58792fef0be670",
   "buildCommand": "node scripts/restore.mjs && npm run build",
   "node": "v24.21.0",
+  "settings": {
+    "VITE_RPC_URL": "https://ethereum-sepolia-rpc.publicnode.com",
+    "VITE_IPFS_GATEWAY_URL": "https://gateway.pinata.cloud/ipfs/"
+  },
+  "ipfs": {
+    "cid": "bafybeih2up7nbko4fpad6ffaixzua76mvivjk34fjskaa5blwgcoxcfckq",
+    "layout": "unixfs directory, cid v1, raw leaves, 262144-byte chunks, sha2-256"
+  },
+  "totalBytes": 905043,
   "files": [
     {
-      "path": "dist/assets/ccip-Dprpz7z5.js",
-      "size": 4464,
-      "sha256": "177771ac68566a6ecb0b2f4bead1bbc713b4c30022a937d3dfbe47e21a7d1df9"
+      "path": "dist/assets/Markdown-CW24ZKHm.js",
+      "size": 169540,
+      "sha256": "1f791039034e0f7f1683f0dc33a403eff92ff61ab2a6fdc14f364db3bd323cb9"
     },
     {
-      "path": "dist/assets/index-B2x1hrVs.css",
-      "size": 15310,
-      "sha256": "4ee8e2102c88053646b6fb3f4ea38aefa82d2ac21a1749fff80970185e8b30c6"
+      "path": "dist/assets/ccip-9nOnTjK0.js",
+      "size": 4487,
+      "sha256": "1ff183c7567851160364d3151a949a806a70d4048d7d4c8c5e7b5600cd797431"
     },
     {
-      "path": "dist/assets/index-CTogxNkp.js",
-      "size": 884080,
-      "sha256": "d80d4deff2da8234c47c14b929b2237ba86cb3d4f440441b97036c7eef611477"
+      "path": "dist/assets/content-BKaW_VT9.js",
+      "size": 92762,
+      "sha256": "e255adbc87b0b5e7ca7f71356b9d8f28cdcb6cde6009ff276ecc9102bf2b1491"
+    },
+    {
+      "path": "dist/assets/index-0iMyJd91.js",
+      "size": 399215,
+      "sha256": "86fa7f5a549231845c672088395d1efd558059828efae9af81035c650ac80cac"
+    },
+    {
+      "path": "dist/assets/index-29J_XPLq.css",
+      "size": 16548,
+      "sha256": "f86375740cbce0451a04fcca51246b98d95bc530341d444828d45c7d145f80f7"
+    },
+    {
+      "path": "dist/assets/react-ByobQcLz.js",
+      "size": 221836,
+      "sha256": "28241dbe7a227749afd4eb5165d02a73ab6e36cace5557e0609d9ab0a4e896ee"
     },
     {
       "path": "dist/index.html",
-      "size": 578,
-      "sha256": "0e0ccf1bcfc28b90923e7afa43e9fc501bfaf6a3489834bedc6f07eda3b35d5f"
+      "size": 655,
+      "sha256": "b8a0b314fc36e7508236dc4614e491c2c04398032bc36ca276ca017f6f162487"
     }
   ]
 }

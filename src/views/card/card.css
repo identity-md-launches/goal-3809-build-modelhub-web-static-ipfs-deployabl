@@ -29,9 +29,22 @@
   font-size: var(--ui-text-lg);
 }
 
+/* The title block holds the slug heading, the owner line and the slug hint. */
 .model-card-title {
+  min-width: 0;
   margin: 0;
+  font: inherit;
+  letter-spacing: normal;
+}
+
+.model-card-title .ui-slug-line,
+.model-card-title .ui-slug {
   font-size: var(--ui-text-xl);
+}
+
+.model-card-front-matter {
+  margin: 0;
+  font-size: var(--ui-text-sm);
 }
 
 .model-card-meta {
@@ -121,6 +134,14 @@
 }
 
 @media (max-width: 640px) {
+  .model-card-view {
+    padding: 1rem 0;
+  }
+
+  .model-card-section {
+    padding: .75rem;
+  }
+
   .model-card-fields {
     grid-template-columns: minmax(0, 1fr);
   }

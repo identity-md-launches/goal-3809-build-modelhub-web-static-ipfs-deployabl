@@ -2,6 +2,7 @@ import ReactMarkdown from 'react-markdown';
 import type { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ReactNode } from 'react';
+import { stripFrontMatter } from './frontMatter';
 
 /** Untrusted README text. Rendering never retrieves any referenced resource. */
 export interface MarkdownProps {
@@ -66,13 +67,15 @@ const components: Components = {
  * nonempty mailto: links survive; credentials, controls, backslashes, relative
  * links, and other schemes are refused. Links open with noopener noreferrer.
  * Every Markdown image becomes a link (or inert text for a refused URL).
+ * A leading YAML front matter block (`---` … `---`) is display metadata and is
+ * not rendered; callers verify digests on the original text before passing it.
  * No caller-supplied plugins or raw-HTML rendering hooks are exposed.
  */
 export function Markdown({ children, className = '' }: MarkdownProps) {
   return (
     <div className={`ui-kit ui-markdown ${className}`}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml urlTransform={safeUrl} components={components}>
-        {children}
+        {stripFrontMatter(children)}
       </ReactMarkdown>
     </div>
   );

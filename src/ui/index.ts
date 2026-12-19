@@ -28,5 +28,6 @@ export { Notice, AsyncState } from './Feedback';
 export type { NoticeProps, AsyncStateProps } from './Feedback';
 export { Tabs } from './Tabs';
 export type { TabItem, TabsProps } from './Tabs';
-export { Markdown } from './Markdown';
+export { Markdown } from './LazyMarkdown';
+export { frontMatterEnd, hasFrontMatter, stripFrontMatter } from './frontMatter';
 export type { MarkdownProps } from './Markdown';

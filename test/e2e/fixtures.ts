@@ -39,7 +39,9 @@ async function carFor(json: string) {
   return { cid: cid.toString(), body: new Uint8Array(writer.close()) };
 }
 
-const readmeAlpha = '# Alpha base\n\nVerified README text.\n';
+/** The model-card convention: YAML front matter, then the prose. The digest covers both. */
+export const README_ALPHA_FRONT_MATTER = '---\nlicense: apache-2.0\npipeline_tag: text-generation\ntags:\n- fixture-front-matter-tag\n- gguf\n---\n';
+export const readmeAlpha = `${README_ALPHA_FRONT_MATTER}# Alpha base\n\nVerified README text.\n`;
 const readmeFinetune = '# Alpha finetune\n\nDerived from alpha-base.\n';
 
 function alphaManifest(release: string) {
